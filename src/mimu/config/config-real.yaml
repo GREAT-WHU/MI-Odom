@@ -1,0 +1,42 @@
+Configor:
+  DataStream:
+    IMUMsgType: SENSOR_IMU
+    OutputPath: /home/lsy/DataSet
+    ReferIMU: /imu1/data_sync
+    IMUTopics:
+      - key: /imu1/data_sync
+        value:
+          Type: SENSOR_IMU
+          Intrinsics: /home/lsy/Code/MI-Odom/src/mimu/config/imu-intri.yaml
+      - key: /imu2/data_sync
+        value:
+          Type: SENSOR_IMU
+          Intrinsics: /home/lsy/Code/MI-Odom/src/mimu/config/imu-intri.yaml
+      - key: /imu3/data_sync
+        value:
+          Type: SENSOR_IMU
+          Intrinsics: /home/lsy/Code/MI-Odom/src/mimu/config/imu-intri.yaml
+
+  Prior:
+    GravityNorm: 9.80
+    # todo: select reasonable knot distance for all splines
+    SO3SplineKnotDist: 0.03
+    AccSplineKnotDist: 0.02
+    # acceleration noise density (m/s^2/sqrt(hz)), inverse value would be the weight
+    AcceWeight: 10.00
+    # velocity random walk for acceleration bias: (m/s^3/sqrt(hz))
+    AcceBiasRandomWalk: 4.0E-4
+    # gyroscope noise density: (rad/s/sqrt(hz)), inverse value would be the weight
+    GyroWeight: 50.00
+    # angle random walk for gyroscope bias: (rad/s^2/sqrt(hz))
+    GyroBiasRandomWalk: 2.0E-5
+    CauchyLossForRadarFactor: 0.1
+  Preference:
+    IMUMsgQueueSize: 400
+    # the rate of incremental optimization
+    IncrementalOptRate: 50
+    OutputResultsWithTimeAligned: false
+    # not used
+    VisualizeVelocityInBody: false
+    OptTemporalParams: true
+    TimeOffsetPadding: 0.03
