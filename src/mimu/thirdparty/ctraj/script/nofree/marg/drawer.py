@@ -8,10 +8,10 @@ from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 from mpl_toolkits.axes_grid1.inset_locator import mark_inset, zoomed_inset_axes
 from mpl_toolkits.axes_grid1.inset_locator import mark_inset, zoomed_inset_axes
 
-spline = '/home/csl/CppWorks/artwork/ctraj/output/marg/data1/curve.json'
-spline_cp = '/home/csl/CppWorks/artwork/ctraj/output/marg/data1/knots.json'
-sample_file = '/home/csl/CppWorks/artwork/ctraj/output/marg/samples.json'
-fig_output = '/home/csl/CppWorks/artwork/ctraj/output/marg/data1.png'
+spline = './output/marg/data1/curve.json'
+spline_cp = './output/marg/data1/knots.json'
+sample_file = './output/marg/samples.json'
+fig_output = './output/marg/data1.png'
 
 colors = [
     '#ee1d23', '#3b4ba8', '#231f20', '#b935a2'

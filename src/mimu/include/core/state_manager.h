@@ -67,6 +67,7 @@ namespace ns_mimu {
         static Ptr Create(const DataManager::Ptr &dataMagr, const Configor::Ptr &configor);
 
         void Run();
+        void RefineLeverArms(double end);
 
         [[nodiscard]] std::optional<StatePack> GetStatePackSafely(double t) const;
 

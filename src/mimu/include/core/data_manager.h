@@ -68,7 +68,8 @@ namespace ns_mimu {
                 spdlog::info("time epoch of MI-Odom initialized by imu frame: {:.6f}", *MIMU_TIME_EPOCH);
             }
             // set fra e
-            frame->SetTimestamp(frame->GetTimestamp() - *MIMU_TIME_EPOCH + *(configor->dataStream.CalibParam.TIME_OFFSET_IjToIr[topic]));
+            // Keep acquisition time immutable. IMUGyroFactor applies the current offset once.
+            frame->SetTimestamp(frame->GetTimestamp() - *MIMU_TIME_EPOCH);
             {                
                 LOCK_IMU_DATA_SEQ
                 imuDataSeqs[topic].push_back(frame);
@@ -76,7 +77,7 @@ namespace ns_mimu {
 
             auto status = MIMUStatus::GetStatusPackSafely();
             if (!MIMUStatus::IsWith(MIMUStatus::StateManager::Status::HasInitialized, status.StateMagr)) {
-                if (frame->GetTimestamp() >= 5.0) {
+                if (frame->GetTimestamp() >= 5.0 && GetIMUSeqEndTimeSafely() >= 5.0) {
                     LOCK_MIMU_STATUS
 
                     MIMUStatus::DataManager::CurStatus = MIMUStatus::DataManager::Status::IMUArrayForInitIsReady;

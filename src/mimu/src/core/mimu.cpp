@@ -55,17 +55,18 @@ namespace ns_mimu {
     }
 
     void MIMU::Save() {
-        const std::string &tarDir = configor->dataStream.OutputPath + "/mimu_output";
-        if (!std::filesystem::exists(tarDir)) {
-            if (!std::filesystem::create_directories(tarDir)) {
-                throw Status(Status::Flag::WARNING, fmt::format(
-                        "the output path for data, i.e., '{}', dose not exist and create failed!", tarDir)
-                );
-            }
-        } else {
-            std::filesystem::remove_all(tarDir);
-            std::filesystem::create_directories(tarDir);
+        const auto status = MIMUStatus::GetStatusPackSafely();
+        if (!MIMUStatus::IsWith(MIMUStatus::StateManager::Status::HasInitialized, status.StateMagr)) {
+            spdlog::warn("No initialized trajectory to save.");
+            return;
         }
+        // Preserve earlier runs, including when launched directly via roslaunch.
+        const std::string base = configor->dataStream.OutputPath + "/mimu_output";
+        std::string tarDir = base;
+        for (unsigned int i = 1; std::filesystem::exists(tarDir); ++i) {
+            tarDir = base + "_" + std::to_string(i);
+        }
+        std::filesystem::create_directories(tarDir);
 
         // splines
         auto &splines = this->stateMagr->GetSplines();
@@ -76,6 +77,8 @@ namespace ns_mimu {
         so3Spline.SetStartTime(so3ST + epoch);
 
         splines->Save(tarDir + "/splines.json");
+        stateMagr->RefineLeverArms(status.ValidStateEndTime);
+        configor->dataStream.CalibParam.Save(tarDir + "/calibration.yaml", CerealArchiveType::Enum::YAML);
 
         so3Spline.SetStartTime(so3ST);
 

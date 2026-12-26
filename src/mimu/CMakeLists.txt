@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(mimu)
 
-## Compile as C++11, supported in ROS Kinetic and newer
+## C++17 is required for the filesystem and optimization code.
 add_compile_options(-std=c++17)
 set(CMAKE_BUILD_TYPE "RELEASE")
 
@@ -126,11 +126,11 @@ catkin_package(
 ###########
 
 set(tiny-viewer_DIR ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/ctraj/thirdparty/tiny-viewer-install/lib/cmake/tiny-viewer)
-find_package(tiny-viewer)
+find_package(tiny-viewer REQUIRED)
 set(ctraj_DIR ${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/ctraj-install/lib/cmake/ctraj)
-find_package(ctraj)
-find_package(magic_enum)
-find_package(yaml-cpp)
+find_package(ctraj REQUIRED)
+find_package(magic_enum REQUIRED)
+find_package(yaml-cpp REQUIRED)
 
 #define PCL_NO_PRECOMPILE [it's very important for Custom pcl Point type]
 add_definitions(-DPCL_NO_PRECOMPILE)
@@ -156,7 +156,6 @@ target_include_directories(
         # include
         ${catkin_INCLUDE_DIRS}
         ${CMAKE_CURRENT_SOURCE_DIR}/include
-        magic_enum::magic_enum
         ${CMAKE_SOURCE_DIR}/../devel/include
         ${YAML_CPP_INCLUDE_DIRS}
 )
@@ -167,8 +166,13 @@ target_link_libraries(
         ${YAML_CPP_LIBRARIES}
 
         # thirdparty
+        magic_enum::magic_enum
         ctraj
 )
+
+# catkin also exports /usr/include/eigen3 (Eigen 3.3).
+target_include_directories(mimu SYSTEM BEFORE PUBLIC
+        $<TARGET_PROPERTY:Eigen3::Eigen,INTERFACE_INCLUDE_DIRECTORIES>)
 
 add_executable(${PROJECT_NAME}_prog exe/main.cpp)
 add_executable(${PROJECT_NAME}_simu exe/simulation.cpp)
@@ -231,3 +235,6 @@ target_link_libraries(
 
 ## Add folders to be run by python nosetests
 # catkin_add_nosetests(test)
+
+add_executable(mimu_replay exe/replay.cpp)
+target_link_libraries(mimu_replay mimu)

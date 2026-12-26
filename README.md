@@ -1,173 +1,101 @@
 # MI-Odom
 
-## A Real-Time Attitude Estimation Method for Multiple IMUs with Online Spatiotemporal Calibration
+**Real-Time Attitude Estimation of Multiple IMUs With Online Spatiotemporal Calibration**
 
-## News
+MI-Odom estimates body orientation from multiple inertial measurement units (IMUs). It represents rotation with a continuous-time spline and estimates the relative orientations and clock offsets of the sensors online. The workspace includes a ROS node, an IMU simulator and a bag replay tool for distance-based evaluation.
 
-This code repository is open source at 1/1, 2025.
+![MI-Odom system overview](Fig/system.png)
 
+## Build
 
+The target platform is Ubuntu 20.04 with ROS Noetic, catkin, a C++17 compiler and CMake 3.16 or later.
 
-# Code Description
+| Dependency | Configuration |
+| --- | --- |
+| Eigen and Ceres Solver | Eigen 3.4 and Ceres 2.2.0 with matching Eigen headers |
+| PCL and ROS | PCL 1.10, `pcl_ros`, `pcl_conversions`, `rosbag`, `roslaunch`, `sensor_msgs` and `geometry_msgs` |
+| [Sophus](https://github.com/strasdat/Sophus) | Build with `SOPHUS_USE_BASIC_LOGGING=ON` |
+| Other C++ packages | [Pangolin](https://github.com/stevenlovegrove/Pangolin), [magic_enum](https://github.com/Neargye/magic_enum), [spdlog](https://github.com/gabime/spdlog), cereal and yaml-cpp |
+| Included libraries | The build script compiles tiny-viewer and ctraj from `src/mimu/thirdparty` |
 
-The whole project is a ROS (only tested on Ubuntu 20.04 noetic) workspace. 
+Run the following commands at the root of the checkout after installing the dependencies.
 
+```bash
+bash build.sh
+/usr/bin/python3 -m pip install --target .deps/eval -r requirements.txt
+```
 
+The scripts source the ROS and catkin environments. Python packages for evaluation are installed inside the workspace. For a custom Ceres installation, set `Ceres_DIR` to the directory containing `CeresConfig.cmake`. Alternatively, set `CERES_SOURCE` to a Ceres source tree to build a local copy.
 
-## System Overview
+```bash
+JOBS=4 CERES_SOURCE=/path/to/ceres-solver-2.2.0 bash build.sh
+```
 
-<div align=center><img src="./Fig/system.png" width =90%></div>
+The optional variables `Eigen3_DIR` and `PCL_DIR` select the matching CMake package directories.
 
-This method is a continuous-time-based real-time attitude estimation method using only multiple IMUs. Meanwhile, a coarse-to-fine spatiotemporal calibration method is also proposed to improve the feasibility of the proposed method without using any prior knowledge.
+## Simulation
 
+```bash
+bash run.sh generate
+bash run.sh simu
+bash evaluate.sh simu --imus 3
+```
 
+The default generator produces ten IMU streams at 400 Hz. To change the number of sensors, sampling frequency, noise or bias, edit [mimu-simu.launch](src/mimu/launch/mimu-simu.launch). Use `bash run.sh generate --visualize` with an OpenGL display to inspect the sensor layout and motion.
 
-# Boot MI-Odom
+![Simulated IMU setup](Fig/sim_imu.png)
 
-1. Prerequisites
+Each simulation produces `simu_imus.bag`, `trajectory.json` and `truth_align_to_imu0.yaml`. The latest dataset path is recorded in `src/mimu/dataset/latest.txt`. Compare different sensor counts on the same generated motion.
 
-   + install **ROS** (for Ubuntu 20.04):
+```bash
+for n in 1 2 3 4 5 9; do
+    bash evaluate.sh simu --imus "$n"
+done
+```
 
-     ```bash
-     sudo apt install ros-noetic-desktop-full
-     echo "source /opt/ros/noetic/setup.bash" >> ~/.bashrc
-     source ~/.bashrc
-     ```
+Pass `--dataset /path/to/simulation` to evaluate a particular simulation.
 
-   + install **Ceres**:
-   
-     ```bash
-     see the GitHub Profile of Ceres library, clone it, compile it, and install it. Make sure that the version of Ceres contains the Manifold module. (Ceres version equal to 2.2.0 or higher than that)
-     ```
-   
-   - install `Sophus`:
-   
-     see the `GitHub` Profile of **[Sophus](https://github.com/strasdat/Sophus.git)** library, clone it, compile it, and install it. **Set option`SOPHUS_USE_BASIC_LOGGING` `ON` when compile (`cmake`) the Sophus library, this would avoid to involve `fmt` logger dependency (as the following `spdlog` would use internal `fmt` too, which may lead to conflict).**
-   
-   - install `magic-enum`:
-   
-     see the `GitHub` Profile of **[magic-enum](https://github.com/Neargye/magic_enum.git)** library, clone it, compile it, and install it.
-   
-   - install `Pangolin`:
-   
-     see the `GitHub` Profile of **[Pangolin](https://github.com/stevenlovegrove/Pangolin.git)** library, clone it, compile it, and install it.
-   
-   - install `spdlog`:
-   
-     see the `GitHub` Profile of **[spdlog](https://github.com/gabime/spdlog.git)** library, clone it, compile it, and install it. **Though this library can be installed by `sudo apt-get install libspdlog-dev`, the version is too old to support `river`, thus installing from the source is recommended.**
-   
-   - install `cereal`, `yaml-cpp`:
-   
-     ```
-     sudo apt-get install libcereal-dev
-     sudo apt-get install libyaml-cpp-dev
-     ```
+## Recorded data
 
-2. Compile
+The [LI-Calib dataset](https://drive.google.com/drive/folders/1kYLVLMlwchBsjAoNqnrwq2N2Ow5na4VD) provides Court sequences recorded with a VLP-16 lidar and three MTi-100 IMUs. The default [real-data configuration](src/mimu/config/config-real.yaml) reads `/imu1/data_sync`, `/imu2/data_sync` and `/imu3/data_sync`, using IMU1 as the reference.
 
-   + clone the source code and change directory to '`mimu`', and run '`build_thirdparty.sh`'.
+Place the bags in `data/` or point `MI_ODOM_DATA` to the dataset directory. The ROS launcher starts a local master and saves results after playback.
 
-     ```bash
-     cd mimu
-     chmod +x build_thirdparty.sh
-     ./build_thirdparty.sh
-     ```
+```bash
+export MI_ODOM_DATA=/path/to/bags
+bash run.sh real --court 2
+bash run.sh real --court 2 --imus 2 --rate 0.5
+```
 
-   + change directory to the ros workspace and clone/build '`serial`' as thirdparty :
+For a different file name, use `--bag /path/to/recording.bag`. To use calibrated gyroscope biases, supply one file per IMU in `private/bias/`, named `court-imu1-bias.yaml`, `court-imu2-bias.yaml` and `court-imu3-bias.yaml`. Follow the `Intrinsics.GYRO.BIAS` layout in [imu-intri.yaml](src/mimu/config/imu-intri.yaml). Values are in rad/s. Enable these files with `--bias-prior` and optionally select a directory with `--bias-dir`.
 
-     ```
-     cd ..
-     git clone https://github.com/wjwwood/serial.git
-     catkin_make -DCATKIN_WHITELIST_PACKAGES="serial"
-     ```
-   
-   + compile `mimu`
-   
-     ```
-     catkin_make -DCATKIN_WHITELIST_PACKAGES="mimu"
-     ```
-   
-   
+## Distance-based relative rotation error
 
-# Launch MI-Odom
+The evaluation tool runs the estimator using bag timestamps or reads an existing `mimu_output` directory. A recorded sequence requires a reference trajectory in the IMU1 frame with the same timestamps and units as the bag. Supply one TUM pose per line in ascending time order, with time in seconds and position in metres.
 
-1. Simulation Test
+```text
+timestamp x y z qx qy qz qw
+```
 
-   We have already deployed a a program for generating simulation data. Just go to `mimu/launch` folder and perform some modifies to `mimu-simu.launch` file if needed. Then we launch:
+```bash
+bash evaluate.sh real --court 2 --reference /path/to/Court-02.tum
 
-   ```
-   roslaunch mimu mimu-simu.launch
-   ```
+# Score the most recent ROS playback of Court-02.
+bash evaluate.sh real --court 2 --reference /path/to/Court-02.tum \
+    --run "$(cat runs/real/latest.txt)"
+```
 
-   Here is the example of simulated IMUs that are randomly disturbed and motion trajectories.
+For each start pose, the evaluator locates the endpoint at the requested distance along the reference trajectory. It interpolates orientations with SLERP and measures the angle between the reference and estimated relative rotations. Simulation uses 10, 20, 30, 40 and 50 m. Recorded data uses 10% to 50% of the full reference path in 10% increments. Only pairs inside the shared time interval contribute.
 
-   <div align=center><img src="./Fig/sim_imu.png" width =90%></div>
+The evaluator reports pair counts, quartiles, RMSE and the 95th percentile in degrees. The separate attitude RMSE aligns the first overlapping frame.
 
-   this would also generate a simulated rosbag and some related ground-truth files:
+| Output | Contents |
+| --- | --- |
+| `runs/<mode>/<timestamp>/` | ROS playback logs, configuration and results |
+| `evaluation/<mode>/<timestamp>/` | Timestamp-driven replay and metrics |
+| `mimu_output/` | Orientation samples, spline parameters and calibration |
+| `distance_metrics.json` | Per-distance statistics next to `mimu_output/` |
 
-   - `simu_imu.bag`: the simulated rosbag which contains IMU message topics:
+## License
 
-   - ```
-     path:        simu_imus.bag
-     version:     2.0
-     duration:    58.0s
-     start:       Jan 01 1970 08:00:01.00 (1.00)
-     end:         Jan 01 1970 08:00:58.99 (58.99)
-     size:        82.6 MB
-     messages:    232010
-     compression: none [107/107 chunks]
-     types:       sensor_msgs/Imu [6a62c6daae103f4ff57a132d6f95cec2]
-     topics:      /imu0/frame   23201 msgs    : sensor_msgs/Imu
-                  /imu1/frame   23201 msgs    : sensor_msgs/Imu
-                  /imu2/frame   23201 msgs    : sensor_msgs/Imu
-                  /imu3/frame   23201 msgs    : sensor_msgs/Imu
-                  /imu4/frame   23201 msgs    : sensor_msgs/Imu
-                  /imu5/frame   23201 msgs    : sensor_msgs/Imu
-                  /imu6/frame   23201 msgs    : sensor_msgs/Imu
-                  /imu7/frame   23201 msgs    : sensor_msgs/Imu
-                  /imu8/frame   23201 msgs    : sensor_msgs/Imu
-                  /imu9/frame   23201 msgs    : sensor_msgs/Imu
-     ```
-
-     
-
-   - `trajectory.json`: the simulated rotation and transaction b-splines.
-
-   - `truth_align_to_imu0.yaml`: the ground truth of spatiotemporal parameters between simulated IMUs.
-
-   The next steps are simple, just modify the file paths of the ros bag in the configuration file `config-simu.yaml` in `mimu/config/`, and then configure the launch file of `mimu`, i.e., `mimu-prog-simu.launch`. Then, we launch '`mimu`':
-
-   ```
-   roslaunch mimu mimu-prog-simu.launch
-   ```
-
-2. Real-World Test
-
-   The data of the real-world experiments were collected by  **[LI-Calib](https://arxiv.org/pdf/2007.14759)**  and available at **[here](https://drive.google.com/drive/folders/1kYLVLMlwchBsjAoNqnrwq2N2Ow5na4VD)**, which consists of a mechanical LiDAR (VLP-16) and three MEMS-IMUs (MTi-100 series). The bag info of `Court-01.bag` is detailed as:
-
-   ```
-   path:        Court-01.bag
-   version:     2.0
-   duration:    31.8s
-   start:       Feb 10 2020 14:55:57.33 (1581317757.33)
-   end:         Feb 10 2020 14:56:29.15 (1581317789.15)
-   size:        54.5 MB
-   messages:    76658
-   compression: none [70/70 chunks]
-   types:       sensor_msgs/Imu            [6a62c6daae103f4ff57a132d6f95cec2]
-                velodyne_msgs/VelodyneScan [50804fc9533a0e579e6322c04ae70566]
-   topics:      /imu1/data          12726 msgs    : sensor_msgs/Imu
-                /imu1/data_sync     12725 msgs    : sensor_msgs/Imu
-                /imu2/data          12725 msgs    : sensor_msgs/Imu
-                /imu2/data_sync     12725 msgs    : sensor_msgs/Imu
-                /imu3/data          12724 msgs    : sensor_msgs/Imu
-                /imu3/data_sync     12724 msgs    : sensor_msgs/Imu
-                /velodyne_packets     309 msgs    : velodyne_msgs/VelodyneScan
-   ```
-
-   Take Court-01.bag as an example, we can launch `mimu` with proper modification on `mimu-prog-real.launch`.
-
-   ```
-   roslaunch mimu mimu-prog-real.launch
-   ```
-
+MI-Odom is distributed under the [MIT License](LICENSE). The included libraries retain their original license files.

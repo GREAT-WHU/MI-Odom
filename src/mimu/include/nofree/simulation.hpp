@@ -26,13 +26,15 @@ namespace ns_mimu {
             _gravity = {0.0, 0.0, -9.8};
 
             // visualization
-            ns_ctraj::Viewer viewer;
-            _traj->Visualization(viewer);
-            viewer.RunInSingleThread();
+            if (ros::param::param<bool>("~visualize", false)) {
+                ns_ctraj::Viewer viewer;
+                _traj->Visualization(viewer);
+                viewer.RunInSingleThread();
+            }
         }
         
 
-        void Simulate(int num, double acceNoise, double gyroNoise, double acceBias, double gyroBias) {
+        void Simulate(int num, double acceNoise, double gyroNoise, double acceBias, double gyroBias, int frequency) {
             auto bag = std::make_unique<rosbag::Bag>();
             bag->open(_savePath + "/simu_imus.bag", rosbag::BagMode::Write);
 
@@ -43,9 +45,9 @@ namespace ns_mimu {
                 const auto &bias = poses.at(i);
                 spdlog::info("simulate '{}'...", topic);
 
-                auto timeOffset = i * 0.001;
+                const double timeOffset = (i % 2 ? -1.0 : 1.0) * i * 0.001;
                 SimulateIMU(
-                        bag, topic, bias, _gravity, 400, timeOffset, acceNoise, gyroNoise, acceBias, gyroBias
+                        bag, topic, bias, _gravity, frequency, timeOffset, acceNoise, gyroNoise, acceBias, gyroBias
                 );
 
                 // record
@@ -65,9 +67,11 @@ namespace ns_mimu {
             //save trajectory;
             this->_traj->Save(_savePath + "/trajectory.json");
 
-            ns_viewer::Viewer viewer;
-            calibParam->VisualizationSensors(viewer);
-            viewer.RunInSingleThread();
+            if (ros::param::param<bool>("~visualize", false)) {
+                ns_viewer::Viewer viewer;
+                calibParam->VisualizationSensors(viewer);
+                viewer.RunInSingleThread();
+            }
         }
 
         void SimulateIMU(const std::unique_ptr<rosbag::Bag> &bag, const std::string &imuTopic,

@@ -1,41 +1,40 @@
 Configor:
   DataStream:
     IMUMsgType: SENSOR_IMU
-    OutputPath: /home/lsy/Code/MI-Odom/src/mimu/dataset
+    OutputPath: ../../../runs/simu
     ReferIMU: /imu0/frame
     IMUTopics:
       - key: /imu0/frame
         value:
           Type: SENSOR_IMU
-          Intrinsics: /home/lsy/Code/MI-Odom/src/mimu/config/imu-intri.yaml
+          Intrinsics: imu-intri.yaml
       - key: /imu1/frame
         value:
           Type: SENSOR_IMU
-          Intrinsics: /home/lsy/Code/MI-Odom/src/mimu/config/imu-intri.yaml
+          Intrinsics: imu-intri.yaml
       - key: /imu2/frame
         value:
           Type: SENSOR_IMU
-          Intrinsics: /home/lsy/Code/MI-Odom/src/mimu/config/imu-intri.yaml
+          Intrinsics: imu-intri.yaml
       # - key: /imu3/frame
       #   value:
       #     Type: SENSOR_IMU
-      #     Intrinsics: /home/lsy/Software/MI-Calib/src/mi_calib/output/simu/imu-intri.yaml
+      #     Intrinsics: imu-intri.yaml
       # - key: /imu4/frame
       #   value:
       #     Type: SENSOR_IMU
-      #     Intrinsics: /home/lsy/Software/MI-Calib/src/mi_calib/output/simu/imu-intri.yaml
+      #     Intrinsics: imu-intri.yaml
       # - key: /imu5/frame
       #   value:
       #     Type: SENSOR_IMU
-      #     Intrinsics: /home/lsy/Software/MI-Calib/src/mi_calib/output/simu/imu-intri.yaml
+      #     Intrinsics: imu-intri.yaml
       # - key: /imu6/frame
       #   value:
       #     Type: SENSOR_IMU
-      #     Intrinsics: /home/lsy/Software/MI-Calib/src/mi_calib/output/simu/imu-intri.yaml
+      #     Intrinsics: imu-intri.yaml
 
   Prior:
     GravityNorm: 9.80
-    # todo: select reasonable knot distance for all splines
     SO3SplineKnotDist: 0.03
     AccSplineKnotDist: 0.02
     # acceleration noise density (m/s^2/sqrt(hz)), inverse value would be the weight

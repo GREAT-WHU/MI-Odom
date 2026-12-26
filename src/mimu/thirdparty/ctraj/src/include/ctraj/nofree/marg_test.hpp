@@ -146,7 +146,7 @@ struct MargTest {
                 t += 0.2;
             }
             // save to disk
-            ns_ctraj::SavePoseSequence(poseSeq, "/home/csl/CppWorks/artwork/ctraj/output/marg/samples.json");
+            ns_ctraj::SavePoseSequence(poseSeq, "./output/marg/samples.json");
 
             {
                 // --------------------------
@@ -161,8 +161,8 @@ struct MargTest {
                 }
 
                 estimator.Solve();
-                traj->SamplingWithSaving("/home/csl/CppWorks/artwork/ctraj/output/marg/data1/curve.json", 0.01);
-                traj->Save("/home/csl/CppWorks/artwork/ctraj/output/marg/data1/knots.json");
+                traj->SamplingWithSaving("./output/marg/data1/curve.json", 0.01);
+                traj->Save("./output/marg/data1/knots.json");
             }
             {
                 // ----------------------------
@@ -183,7 +183,7 @@ struct MargTest {
                 }
 
                 MarginalizationInfo::Create(&estimator, margParBlockAddVec)->Save(
-                        "/home/csl/CppWorks/artwork/ctraj/output/marg/marg.json"
+                        "./output/marg/marg.json"
                 );
             }
             {
@@ -199,8 +199,8 @@ struct MargTest {
                 }
 
                 estimator.Solve();
-                traj->SamplingWithSaving("/home/csl/CppWorks/artwork/ctraj/output/marg/data2/curve.json", 0.01);
-                traj->Save("/home/csl/CppWorks/artwork/ctraj/output/marg/data2/knots.json");
+                traj->SamplingWithSaving("./output/marg/data2/curve.json", 0.01);
+                traj->Save("./output/marg/data2/knots.json");
             }
             {
                 // -------------------------------------------------
@@ -226,8 +226,8 @@ struct MargTest {
                     estimator.Solve();
                 }
 
-                traj->SamplingWithSaving("/home/csl/CppWorks/artwork/ctraj/output/marg/data3/curve.json", 0.01);
-                traj->Save("/home/csl/CppWorks/artwork/ctraj/output/marg/data3/knots.json");
+                traj->SamplingWithSaving("./output/marg/data3/curve.json", 0.01);
+                traj->Save("./output/marg/data3/knots.json");
             }
             {
                 // ----------------------------------------------------------------------
@@ -262,8 +262,8 @@ struct MargTest {
                     estimator.Solve();
                 }
 
-                traj->SamplingWithSaving("/home/csl/CppWorks/artwork/ctraj/output/marg/data4/curve.json", 0.01);
-                traj->Save("/home/csl/CppWorks/artwork/ctraj/output/marg/data4/knots.json");
+                traj->SamplingWithSaving("./output/marg/data4/curve.json", 0.01);
+                traj->Save("./output/marg/data4/knots.json");
             }
 
             // ns_ctraj::Viewer viewer;

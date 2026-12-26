@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>mimu</name>
+  <version>0.0.0</version>
+  <description>MI-Odom multi-IMU attitude estimation and simulation</description>
+  <maintainer email="shlchen@whu.edu.cn">Shuolong Chen</maintainer>
+  <license>MIT</license>
+  <url type="repository">https://github.com/GREAT-WHU/MI-Odom</url>
+  <buildtool_depend>catkin</buildtool_depend>
+  <depend>rosbag</depend>
+  <depend>roscpp</depend>
+  <depend>rospy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>pcl_ros</depend>
+  <depend>pcl_conversions</depend>
+  <build_depend>message_generation</build_depend>
+  <exec_depend>message_runtime</exec_depend>
+</package>

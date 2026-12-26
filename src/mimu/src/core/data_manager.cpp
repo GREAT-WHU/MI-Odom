@@ -21,7 +21,7 @@ namespace ns_mimu {
             ros::Subscriber curSuber;
             switch (curMsgType) {
                 case IMUMsgType::SENSOR_IMU:
-                    curSuber = handler->subscribe<sensor_msgs::Imu>(curTopic, configor->preference.IMUMsgQueueSize
+                    if (handler) curSuber = handler->subscribe<sensor_msgs::Imu>(curTopic, configor->preference.IMUMsgQueueSize
                     , boost::bind(&DataManager::HandleIMUMessage, this, _1, curTopic));
                 break;
   
@@ -75,12 +75,11 @@ namespace ns_mimu {
         std::vector<double> vec;
         
         LOCK_IMU_DATA_SEQ
-        for (auto seq : imuDataSeqs) {
+        for (const auto& seq : imuDataSeqs) {
+            if (seq.second.empty()) return -1.0;
             vec.push_back(seq.second.back()->GetTimestamp());
         }
-        auto max_it = std::max_element(vec.begin(), vec.end());
-        
-        return *max_it;
+        return *std::min_element(vec.begin(), vec.end());
     }
 
     const std::optional<double> &DataManager::GetMIMUTimeEpoch() const {
@@ -139,10 +138,7 @@ namespace ns_mimu {
     }
 
     const std::list<IMUFrame::Ptr> &DataManager::GetIMUDataSeq(std::string topic) const {
-        auto it = imuDataSeqs.find(topic);
-        if (it != imuDataSeqs.end()) {
-        return it->second;
-        }
+        return imuDataSeqs.at(topic);
     }
 
 }

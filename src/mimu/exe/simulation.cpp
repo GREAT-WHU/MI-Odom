@@ -67,7 +67,7 @@ int main(int argc, char **argv) {
         spdlog::info("gyroscope bias: '{}'", gyroBias);
 
         ns_mimu::MultiSensorSimulator(outputPath).Simulate(
-                imuNum, acceNoise, gyroNoise, acceBias, gyroBias
+                imuNum, acceNoise, gyroNoise, acceBias, gyroBias, frequency
         );
         
 

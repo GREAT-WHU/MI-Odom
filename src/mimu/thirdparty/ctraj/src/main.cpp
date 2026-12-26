@@ -47,9 +47,9 @@ void TEST_SPLINE_BUNDLE() {
         SplineInfo("bg", SplineType::RdSpline, 0.0, 10.0, 1.5),
     });
     std::cout << *bundle << std::endl;
-    bundle->Save("/home/csl/CppWorks/artwork/ctraj/output/bundle.json");
+    bundle->Save("./output/bundle.json");
     {
-        std::cout << *SplineBundle<4>::Load("/home/csl/CppWorks/artwork/ctraj/output/bundle.json")
+        std::cout << *SplineBundle<4>::Load("./output/bundle.json")
                   << std::endl;
     }
 }
@@ -67,16 +67,16 @@ void TEST_TRAJECTORY() {
     // auto traj2 = trajItoW * Sophus::SE3d(Sophus::SO3d(), Eigen::Vector3d(1, 1, 1));
     // auto traj3 = Sophus::SE3d(Sophus::SO3d(), Eigen::Vector3d(1, 1, 1)) * trajItoW;
 
-    trajItoW.Visualization("/home/csl/CppWorks/artwork/ctraj/img", true);
-    trajItoW.VisualizationDynamic("/home/csl/CppWorks/artwork/ctraj/img");
+    trajItoW.Visualization("./img", true);
+    trajItoW.VisualizationDynamic("./img");
 
-    trajItoW.GetTrajectory()->Save("/home/csl/CppWorks/artwork/ctraj/output/simu_wave_motion.json");
+    trajItoW.GetTrajectory()->Save("./output/simu_wave_motion.json");
     trajItoW.GetTrajectory()->SamplingWithSaving(
-        "/home/csl/CppWorks/artwork/ctraj/output/pose_seq.json");
+        "./output/pose_seq.json");
 
     trajItoW.GetTrajectory()->ComputeIMUMeasurement({0.0, 0.0, -9.8}, 1.0 / 400.0);
     IMUFrame::SaveFramesToDisk(
-        "/home/csl/CppWorks/artwork/ctraj/output/measurements.json",
+        "./output/measurements.json",
         trajItoW.GetTrajectory()->ComputeIMUMeasurement({0.0, 0.0, -9.8}, 1.0 / 400.0), 5);
 }
 

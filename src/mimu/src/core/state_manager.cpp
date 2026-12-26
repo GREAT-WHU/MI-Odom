@@ -1,6 +1,7 @@
 #include "core/state_manager.h"
 
 #include <utility>
+#include <yaml-cpp/yaml.h>
 #include "core/estimator.h"
 #include "spdlog/stopwatch.h"
 #include "view/view_util.h"
@@ -20,6 +21,16 @@ namespace ns_mimu {
                 for (auto topic : this->configor->dataStream.IMUTopics) {
                     bas[topic.first] = std::make_shared<Eigen::Vector3d>(0.0, 0.0, 0.0);
                     bgs[topic.first] = std::make_shared<Eigen::Vector3d>(0.0, 0.0, 0.0);
+                    // Optional sensor bias prior. No inter-IMU extrinsics or timing are loaded.
+                    const auto &file=topic.second.Intrinsics;
+                    if(!file.empty() && std::filesystem::is_regular_file(file)) {
+                        const auto y=YAML::LoadFile(file)["Intrinsics"];
+                        if(y && y["GYRO"] && y["GYRO"]["BIAS"]) {
+                            const auto b=y["GYRO"]["BIAS"];
+                            for(int a=0;a<3;++a)
+                                (*bgs.at(topic.first))[a]=b["r"+std::to_string(a)+"c0"].as<double>();
+                        }
+                    }
                 }
               }
 
@@ -69,12 +80,13 @@ namespace ns_mimu {
             }
 
             rate.sleep();
-            ros::spinOnce();
+            // The main ROS thread receives messages while the solver runs.
         }
     }
 
     bool StateManager::PerformInitialization() {
 
+        if (dataMagr->GetIMUSeqEndTimeSafely() < 4.95) return false;
         double sTimeRef = dataMagr->GetIMUStartTimeSafely(configor->dataStream.ReferIMU);
         double eTimeRef = dataMagr->GetIMUEndTimeSafely(configor->dataStream.ReferIMU);
 
@@ -83,6 +95,7 @@ namespace ns_mimu {
         // ----------------
         // static condition
         // ----------------
+        if (refIMUDataSeq.empty()) { return false; }
         auto [acceMean, acceVar] = DataManager::AcceMeanVar(refIMUDataSeq);
         bool stationary = std::abs(acceMean.norm() - configor->prior.GravityNorm) < 0.01
                           && acceVar.diagonal().norm() < 0.01;
@@ -104,16 +117,19 @@ namespace ns_mimu {
             allIMUDataSeqs[topic] = imuDataSeq;
         }
         
-        // time setting
-        double sTime, eTime;
+        // Wait for overlapping samples from the reference and secondary IMUs.
+        // A single reference IMU is also a valid odometry baseline.
+        double sTime = sTimeRef, eTime = eTimeRef;
         for (const auto topic: configor->dataStream.NonRefIMUTopicNames) {
+            if (nonRefIMUDataSeqs.at(topic).empty()) { return false; }
             double sTimeTmp = nonRefIMUDataSeqs[topic].front()->GetTimestamp();
             double eTimeTmp = nonRefIMUDataSeqs[topic].back()->GetTimestamp();
 
-            sTime = std::max(sTimeTmp, refIMUDataSeq.front()->GetTimestamp());
-            eTime = std::min(eTimeTmp, refIMUDataSeq.back()->GetTimestamp());
+            sTime = std::max(sTimeTmp, sTime);
+            eTime = std::min(eTimeTmp, eTime);
         }
 
+        if (eTime - sTime < 1.0) return false;
         // create splines
         splines = CreateSplines(sTime, eTime);
 
@@ -159,9 +175,9 @@ namespace ns_mimu {
         spdlog::info("here is the summary:\n{}\n", sum.BriefReport());
 
         // step 3 refine 
-        // imu gyro bias is not refined here as it is quite time-consuming in practice
-        optOption = MimuOpt::OPT_SO3 | MimuOpt::OPT_SO3_BiToBr;
-        // optOption = MimuOpt::OPT_SO3 | MimuOpt::OPT_BG | MimuOpt::OPT_SO3_BiToBr;
+        // Estimate differential gyro biases. A finite prior constrains the common
+        // mode which cannot be distinguished from angular velocity by gyros alone.
+        optOption = MimuOpt::OPT_SO3 | MimuOpt::OPT_BG | MimuOpt::OPT_SO3_BiToBr;
         if (configor->preference.OptTemporalParams) { optOption |= MimuOpt::OPT_TIME_OFFSET_BiToBr; }
         estimator = Estimator::Create(configor, splines, gravity, bas, bgs);
         
@@ -184,6 +200,9 @@ namespace ns_mimu {
         estimator->SetParameterBlockConstant(configor->dataStream.CalibParam.SO3_IjToIr[refIMUTopic]->data());
         estimator->SetParameterBlockConstant(configor->dataStream.CalibParam.TIME_OFFSET_IjToIr[refIMUTopic].get());
         
+        for (const auto& it : bgsFilters)
+            estimator->AddGyroBiasPriori(it.second->Prediction(eTime), it.first, optOption);
+
         // add a tail constraint to handle the poor observability of the last knot
         auto so3TailIdVec = estimator->AddSo3SplineTailConstraint(optOption, 1000.0);
 
@@ -273,13 +292,14 @@ namespace ns_mimu {
         sum = estimator->Solve(Estimator::DefaultSolverOptions(1, Configor::Preference::DEBUG_MODE, false));
 
         spdlog::info("here is the summary:\n{}\n", sum.BriefReport());
+        RefineLeverArms(eTime);
         ShowCalibParamStatus();
         
         LOCK_MIMU_STATUS
         MIMUStatus::StateManager::CurStatus |= MIMUStatus::StateManager::Status::HasInitialized;
         MIMUStatus::StateManager::CurStatus |= MIMUStatus::StateManager::Status::NewStateNeedToDraw;
         MIMUStatus::StateManager::CurStatus |= MIMUStatus::StateManager::Status::NewStateNeedToPublish;
-        MIMUStatus::StateManager::ValidStateEndTime = eTimeRef;
+        MIMUStatus::StateManager::ValidStateEndTime = eTime;
 
         return true;
     }
@@ -324,10 +344,10 @@ namespace ns_mimu {
             // --------------
             // gyroscope bias
             // --------------
-            // the covariance of the initial state is set to 0.001 rad/s
+            // Initial gyro bias standard deviation is 0.003 rad/s.
             auto topic = config.first;
             BiasFilter::StatePack initState(
-                    sTime, *bgs[topic], Eigen::Vector3d::Ones() * 0.00001 * 0.00001
+                    sTime, *bgs[topic], Eigen::Vector3d::Constant(0.003 * 0.003)
             );
             bgsFilters[topic] = BiasFilter::Create(initState, configor->prior.GyroBiasRandomWalk);
             spdlog::info("initial state of bg filter: {}", MIMU_TO_STR(bgsFilters[topic]->GetCurState()));
@@ -340,6 +360,9 @@ namespace ns_mimu {
         auto &so3Spline = splines->GetSo3Spline(Configor::Preference::SO3Spline);
         int so3KnotSize = static_cast<int>(so3Spline.GetKnots().size());
 
+        const int keepCountPlusOne = std::max(2*Configor::Prior::SplineOrder,
+            Configor::Prior::SplineOrder+2+static_cast<int>(std::ceil(
+                2*configor->preference.TimeOffsetPadding/configor->prior.SO3SplineKnotDist)));
         std::set<double *> margParBlocks;
         // std::set<double *> margParBlocks{gravity->data()};
         /**
@@ -352,17 +375,17 @@ namespace ns_mimu {
          *  In this way, there would be 5 kept knots.
          */
         for (int i = 0; i < so3KnotSize; ++i) {
-            if (i <= so3KnotSize - 2 * Configor::Prior::SplineOrder) {
+            if (i <= so3KnotSize - keepCountPlusOne) {
                 margParBlocks.insert(so3Spline.GetKnot(i).data());
             } else {
                 lastKeepSo3KnotAdd.insert({i, so3Spline.GetKnot(i).data()});
             }
         }
 
-        if (1/*Configor::Preference::DEBUG_MODE*/) {
+        if (Configor::Preference::DEBUG_MODE) {
             spdlog::info("rotation knots: {}", so3KnotSize);
             spdlog::info(
-                    "marginalize rotation knots from 0-th to {}-th", so3KnotSize - 2 * Configor::Prior::SplineOrder
+                    "marginalize rotation knots from 0-th to {}-th", so3KnotSize - keepCountPlusOne
             );
             spdlog::info(
                     "marSO3knot size and {} lastKeepSo3KnotAdd size: {}", margParBlocks.size(), lastKeepSo3KnotAdd.size()
@@ -408,7 +431,7 @@ namespace ns_mimu {
         
         // set start time as the end time of last optimization
         const double sTime = status.ValidStateEndTime, eTime = dataMagr->GetIMUSeqEndTimeSafely();
-        if (eTime - sTime < 1.0 / configor->preference.IncrementalOptRate) { return false; }
+        if (eTime - sTime + 1e-6 < 1.0 / configor->preference.IncrementalOptRate) { return false; }
         // if (eTime - sTime < 30) { return false; }
 
         spdlog::info(
@@ -422,9 +445,11 @@ namespace ns_mimu {
         std::map<std::string, std::list<IMUFrame::Ptr>> IMUDataSeqs;
         for (auto config : configor->dataStream.IMUTopics) {
             auto topic = config.first;
-            auto imuDataSeq = dataMagr->ExtractIMUDataPieceSafely(sTime, eTime, topic);
-            IMUDataSeqs[topic] = imuDataSeq;
-            std::cout<< "imu topic and size:"<<topic<<","<< IMUDataSeqs[topic].size()<<std::endl;
+            // Wait for spline support across the full temporal search interval.
+            // Each secondary sample is consumed exactly once, one padding interval late.
+            const double lag = (topic != configor->dataStream.ReferIMU && configor->preference.OptTemporalParams)
+                               ? configor->preference.TimeOffsetPadding : 0.0;
+            IMUDataSeqs[topic] = dataMagr->ExtractIMUDataPieceSafely(sTime-lag, eTime-lag, topic);
         }
 
         // --------------
@@ -446,23 +471,8 @@ namespace ns_mimu {
         LOCK_STATES
         auto &so3Spline = splines->GetSo3Spline(Configor::Preference::SO3Spline);
 
-        // only consider refer imu is enough
-        auto [acceMean, acceVar] = DataManager::AcceMeanVar(imuData);
-        bool stationary = std::abs(acceMean.norm() - configor->prior.GravityNorm) < 0.01
-                          && acceVar.diagonal().norm() < 0.001;
-        if (stationary) {
-            spdlog::warn(
-                    "Motion excitation is insufficient!!! Gravity-removed acceleration average: {:.6f}, variance: {:.6f}"
-                    ", try to move fast!!!", std::abs(acceMean.norm() - configor->prior.GravityNorm),
-                    acceVar.diagonal().norm()
-            );
-
-            // todo: when the body is static, not just quit simply
-            LOCK_MIMU_STATUS
-            // MIMUStatus::StateManager::CurStatus ^= MIMUStatus::StateManager::Status::HasInitialized;  // not quit
-            MIMUStatus::StateManager::CurStatus |= MIMUStatus::StateManager::Status::ShouldQuit;
-            return false;
-        }
+        // A quiet 20 ms interval is still valid gyro data. Excitation is
+        // checked at initialization, not used as an end-of-stream signal.
 
         // --------------
         // extend splines
@@ -529,9 +539,10 @@ namespace ns_mimu {
         // ---------------------------------------------------
         auto so3TailIdVec = estimator->AddSo3SplineTailConstraint(option, 1000.0);
 
-        auto sum = estimator->Solve(Estimator::DefaultSolverOptions(1, true, false));
+        auto sum = estimator->Solve(Estimator::DefaultSolverOptions(1, Configor::Preference::DEBUG_MODE, false));
         spdlog::info("here is the summary of 'IncrementalOptimization':\n{}", sum.BriefReport());
  
+        if (std::floor(sTime/5.0) < std::floor(eTime/5.0)) RefineLeverArms(eTime);
         ShowCalibParamStatus();
         // ------------------
         // update bias filter
@@ -542,6 +553,9 @@ namespace ns_mimu {
         // perform marginalization
         // -----------------------
         int so3KnotSize = static_cast<int>(so3Spline.GetKnots().size());
+        const int keepCountPlusOne = std::max(2*Configor::Prior::SplineOrder,
+            Configor::Prior::SplineOrder+2+static_cast<int>(std::ceil(
+                2*configor->preference.TimeOffsetPadding/configor->prior.SO3SplineKnotDist)));
         std::set<double *> margParBlocks;
 
         lastKeepSo3KnotAdd.clear();
@@ -551,18 +565,18 @@ namespace ns_mimu {
          * [  (O)   (O)   (O)   (O)   (O) ... ]
          *     |-----| the knots which had been marginalized last time.
          */
-        for (int i = std::max(0, so3KnotOldSize - 2 * Configor::Prior::SplineOrder + 1); i < so3KnotSize; ++i) {
-            if (i <= so3KnotSize - 2 * Configor::Prior::SplineOrder) {
+        for (int i = std::max(0, so3KnotOldSize - keepCountPlusOne + 1); i < so3KnotSize; ++i) {
+            if (i <= so3KnotSize - keepCountPlusOne) {
                 margParBlocks.insert(so3Spline.GetKnot(i).data());
             } else {
                 lastKeepSo3KnotAdd.insert({i, so3Spline.GetKnot(i).data()});
             }
         }
 
-        if ( 1 /*Configor::Preference::DEBUG_MODE*/) {
+        if (Configor::Preference::DEBUG_MODE) {
             spdlog::info("opti. rotation knots: {}", so3KnotSize);
             spdlog::info(
-                    "marginalize rotation knots from 0-th to {}-th", so3KnotSize - 2 * Configor::Prior::SplineOrder
+                    "marginalize rotation knots from 0-th to {}-th", so3KnotSize - keepCountPlusOne
             );
             spdlog::info(
                     "marSO3knot size and {} lastKeepSo3KnotAdd size: {}", margParBlocks.size(), lastKeepSo3KnotAdd.size()
@@ -695,7 +709,7 @@ namespace ns_mimu {
         for (const auto config: configor->dataStream.IMUTopics) {
             auto topic = config.first;
             if (1) {
-                bgsFilters[topic]->UpdateByEstimator(BiasFilter::StatePack(eTime, *bgs[topic], Eigen::Vector3d(0.5, 0.5, 0.5)));
+                bgsFilters[topic]->UpdateByEstimator(BiasFilter::StatePack(eTime, *bgs[topic], Eigen::Vector3d::Constant(1.0e-8)));
             }
         }
     }

@@ -28,13 +28,14 @@ int main(int argc, char **argv) {
                     "the configure path couldn't obtained from ros param '/mimu_prog_node/config_path'."
             );
         }
-        spdlog::info("loading configure from json file '{}'...", configPath);
+        spdlog::info("loading configuration from file '{}'...", configPath);
 
         // load the configure file
         auto configor = ns_mimu::Configor::Load(configPath);
+        ros::param::get("/mimu_prog_node/output_path", configor->dataStream.OutputPath);
         configor->InitializeParameters();
         configor->PrintMainFields();
-        
+
         // config the output path of viewer (just for debug)
         ns_mimu::ViewUtil::DataOutputPath = configor->dataStream.OutputPath;
 

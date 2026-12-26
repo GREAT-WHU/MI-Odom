@@ -58,10 +58,10 @@
 void TEST_ENTITIES() {
     try {
         using namespace ns_viewer;
-        ViewerConfigor().SaveConfigure("/home/csl/CppWorks/artwork/tiny-viewer/config/config.json");
+        ViewerConfigor().SaveConfigure("./config/config.json");
 
         // viewer
-        Viewer viewer("/home/csl/CppWorks/artwork/tiny-viewer/config/config.json");
+        Viewer viewer("./config/config.json");
 
         viewer.GetConfigor().callBacks.insert(
             {'a', [&viewer]() {
@@ -97,7 +97,7 @@ void TEST_ENTITIES() {
         viewer.AddEntity(Cloud<pcl::PointXYZRGB>::Random(1.0f, 200, {3.0f, 3.0f, 3.0f}));
         viewer.AddEntity(Cloud<pcl::PointXYZ>::Random(0.5f, 200, {3.0f, 2.0f, 1.0f}));
         pcl::PointCloud<pcl::PointXYZI>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZI>);
-        pcl::io::loadPCDFile("/home/csl/CppWorks/artwork/tiny-viewer/data/scan.pcd", *cloud);
+        pcl::io::loadPCDFile("./data/scan.pcd", *cloud);
         viewer.AddEntity(Cloud<pcl::PointXYZI>::Create(cloud, 2.0f));
         viewer.AddEntity(AlignedCloud<pcl::PointXYZI>::Random(2.0f, 2000, {-3.0f, 2.0f, -3.0f},
                                                               {0.0f, 0.0f, -1.0f}));
@@ -138,7 +138,7 @@ void TEST_ENTITIES() {
 
         // std::cout << "press any key to set cam view from file." << std::endl;
         // std::cin.get();
-        // viewer.SetCamView("/home/csl/CppWorks/artwork/tiny-viewer/output/1683795147461499635.cam");
+        // viewer.SetCamView("./output/1683795147461499635.cam");
 
     } catch (const std::exception &e) {
         std::cout << e.what() << std::endl;
@@ -191,10 +191,10 @@ void TEST_MULTI_VIEWER() {
         using namespace ns_viewer;
         const std::string win1 = "win1", win2 = "win2";
         MultiViewerConfigor config({win1, win2});
-        config.SaveConfigure("/home/csl/CppWorks/artwork/tiny-viewer/config/config.json");
+        config.SaveConfigure("./config/config.json");
 
         // viewer
-        MultiViewer viewer("/home/csl/CppWorks/artwork/tiny-viewer/config/config.json");
+        MultiViewer viewer("./config/config.json");
 
         // add entities
         viewer.AddEntity(
@@ -217,7 +217,7 @@ void TEST_MULTI_VIEWER() {
         viewer.AddEntity(Cloud<pcl::PointXYZRGB>::Random(1.0f, 200, {3.0f, 3.0f, 3.0f}), win1);
         viewer.AddEntity(Cloud<pcl::PointXYZ>::Random(0.5f, 200, {3.0f, 2.0f, 1.0f}), win1);
         pcl::PointCloud<pcl::PointXYZI>::Ptr cloud(new pcl::PointCloud<pcl::PointXYZI>);
-        pcl::io::loadPCDFile("/home/csl/CppWorks/artwork/tiny-viewer/data/scan.pcd", *cloud);
+        pcl::io::loadPCDFile("./data/scan.pcd", *cloud);
         viewer.AddEntity(Cloud<pcl::PointXYZI>::Create(cloud, 2.0f), win1);
         viewer.AddEntity(AlignedCloud<pcl::PointXYZI>::Random(2.0f, 2000, {-3.0f, 2.0f, -3.0f},
                                                               {0.0f, 0.0f, -1.0f}),
@@ -272,7 +272,7 @@ void TEST_MULTI_VIEWER() {
 
         // std::cout << "press any key to set cam view from file." << std::endl;
         // std::cin.get();
-        // viewer.SetCamView("/home/csl/CppWorks/artwork/tiny-viewer/output/1683795147461499635.cam");
+        // viewer.SetCamView("./output/1683795147461499635.cam");
 
     } catch (const std::exception &e) {
         std::cout << e.what() << std::endl;

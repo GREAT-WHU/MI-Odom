@@ -1,4 +1,6 @@
 #include "config/configor.h"
+#include <filesystem>
+#include <stdexcept>
 
 namespace ns_mimu {
     // -------------------
@@ -21,8 +23,19 @@ namespace ns_mimu {
     Configor::Ptr Configor::Load(const std::string &filename, CerealArchiveType::Enum archiveType) {
         auto configor = Configor::Create();
         std::ifstream file(filename, std::ios::in);
+        if (!file) throw std::runtime_error("Cannot open configuration: " + filename);
         auto ar = GetInputArchiveVariant(file, archiveType);
         SerializeByInputArchiveVariant(ar, archiveType, cereal::make_nvp("Configor", *configor));
+        // Relative paths refer to this YAML file, independent of the ROS working directory.
+        const auto dir = std::filesystem::absolute(filename).parent_path();
+        for (auto &[topic, imu] : configor->dataStream.IMUTopics) {
+            if (imu.Intrinsics.empty()) continue;
+            imu.Intrinsics = (dir / imu.Intrinsics).lexically_normal().string();
+            if (!std::filesystem::is_regular_file(imu.Intrinsics))
+                throw std::runtime_error("Missing intrinsics for " + topic + ": " + imu.Intrinsics);
+        }
+        auto &output = configor->dataStream.OutputPath;
+        if (!output.empty()) output = (dir / output).lexically_normal().string();
         return configor;
     }
 
@@ -42,18 +55,12 @@ namespace ns_mimu {
                 DESC_FORMAT
                 DESC_FORMAT
                 DESC_FORMAT
-
                 DESC_FORMAT
                 DESC_FORMAT
                 DESC_FORMAT
                 DESC_FORMAT
                 DESC_FORMAT
                 DESC_FORMAT
-                DESC_FORMAT
-                DESC_FORMAT
-                DESC_FORMAT
-                DESC_FORMAT
-
                 DESC_FORMAT
                 DESC_FORMAT
                 DESC_FORMAT
@@ -93,7 +100,7 @@ namespace ns_mimu {
                 dataStream.CalibParam.SO3_IjToIr[topic] = std::make_shared<Sophus::SO3d>(Sophus::SO3d());
                 dataStream.CalibParam.POS_IjInIr[topic] = std::make_shared<Eigen::Vector3d>(0.0, 0.0, 0.0);
                 dataStream.CalibParam.TIME_OFFSET_IjToIr[topic] = std::make_shared<double>(0.0);
- 
+
                 if (topic != dataStream.ReferIMU) {
                     dataStream.NonRefIMUTopicNames.push_back(topic);
                 }

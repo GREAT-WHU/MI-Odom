@@ -1,26 +1,25 @@
 Configor:
   DataStream:
     IMUMsgType: SENSOR_IMU
-    OutputPath: /home/lsy/DataSet
+    OutputPath: ../../../runs/real
     ReferIMU: /imu1/data_sync
     IMUTopics:
       - key: /imu1/data_sync
         value:
           Type: SENSOR_IMU
-          Intrinsics: /home/lsy/Code/MI-Odom/src/mimu/config/imu-intri.yaml
+          Intrinsics: imu-intri.yaml
       - key: /imu2/data_sync
         value:
           Type: SENSOR_IMU
-          Intrinsics: /home/lsy/Code/MI-Odom/src/mimu/config/imu-intri.yaml
+          Intrinsics: imu-intri.yaml
       - key: /imu3/data_sync
         value:
           Type: SENSOR_IMU
-          Intrinsics: /home/lsy/Code/MI-Odom/src/mimu/config/imu-intri.yaml
+          Intrinsics: imu-intri.yaml
 
   Prior:
     GravityNorm: 9.80
-    # todo: select reasonable knot distance for all splines
-    SO3SplineKnotDist: 0.03
+    SO3SplineKnotDist: 0.015
     AccSplineKnotDist: 0.02
     # acceleration noise density (m/s^2/sqrt(hz)), inverse value would be the weight
     AcceWeight: 10.00
@@ -39,4 +38,4 @@ Configor:
     # not used
     VisualizeVelocityInBody: false
     OptTemporalParams: true
-    TimeOffsetPadding: 0.03
+    TimeOffsetPadding: 0.005

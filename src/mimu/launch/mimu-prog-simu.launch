@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <launch>
+    <arg name="config_path" default="$(find mimu)/config/config-simu.yaml"/>
+    <arg name="output_path" default="$(find mimu)/../../runs/simu"/>
+    <arg name="rate" default="1.0"/>
 
     <node pkg="mimu" type="mimu_prog" name="mimu_prog_node" output="screen">
+        <param name="output_path" value="$(arg output_path)" type="string"/>
         <!-- change the value of this field to the path of your self-defined config file -->
-        <param name="config_path" value="$(find mimu)/config/config-simu.yaml" type="string"/>
+        <param name="config_path" value="$(arg config_path)" type="string"/>
     </node>
-    
+
     <!-- config the ros bag path -->
-    <arg name="rosbag_path" value="/home/lsy/Code/MI-Odom/src/mimu/dataset/simu_imus.bag"/>
+    <arg name="rosbag_path" default="$(find mimu)/dataset/simu_imus.bag"/>
     <!-- start time -->
-    <arg name="start_time" value="5.0"/>
+    <arg name="start_time" default="5.0"/>
 
     <!-- ================== -->
     <!-- publish all topics -->
     <!-- ================== -->
-    <node pkg="rosbag" type="play" name="play" args="$(arg rosbag_path) -s $(arg start_time)"/>
+    <node pkg="rosbag" type="play" name="play" args="&quot;$(arg rosbag_path)&quot; -s $(arg start_time) -r $(arg rate) --delay=1.0 --quiet"/>
 
 </launch>
-

@@ -27,6 +27,8 @@ namespace ns_mimu {
         std::shared_ptr<std::thread> viewerThread;
 
     public:
+        MIMU() = default;
+        void Replay(const Configor::Ptr& c, const std::string& path, double skip);
         explicit MIMU(const Configor::Ptr &configor);
 
         static Ptr Create(const Configor::Ptr &configor);
